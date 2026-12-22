@@ -109,6 +109,7 @@ class TokenMonitor(BaseObserver):
 
         if not self._alerted and self._total_tokens >= self._alert_threshold:
             self._alerted = True
+            self._warned = True
             return ObserverAlert(
                 source=self.name,
                 severity=Severity.CRITICAL,

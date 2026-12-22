@@ -116,6 +116,29 @@ class TestTokenMonitor:
         assert len(signals) == 1
         assert signals[0].severity is Severity.CRITICAL
 
+    @pytest.mark.parametrize(
+        ("warn_threshold", "alert_threshold", "first_spend"),
+        [
+            pytest.param(100, 200, 250, id="one-event-past-both"),
+            pytest.param(200, 100, 150, id="warn-above-alert"),
+        ],
+    )
+    async def test_no_warning_after_critical(self, warn_threshold: int, alert_threshold: int, first_spend: int) -> None:
+        stream = MemoryStream()
+        ctx = Context(stream=stream)
+        monitor = TokenMonitor(warn_threshold=warn_threshold, alert_threshold=alert_threshold)
+
+        signals: list = []
+        stream.where(ObserverAlert).subscribe(lambda e: signals.append(e))
+
+        monitor.register(ExitStack(), ctx)
+
+        await ctx.send(UsageEvent(Usage(total_tokens=first_spend)))
+        # The total is now past the warn threshold in both cases
+        await ctx.send(UsageEvent(Usage(total_tokens=60)))
+
+        assert [s.severity for s in signals] == [Severity.CRITICAL]
+
     async def test_reset_clears_counter_and_allows_rewarning(self) -> None:
         stream = MemoryStream()
         ctx = Context(stream=stream)
